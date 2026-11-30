@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fotoğraf Gönder</title>
+<style>
+body {
+  font-family: Arial;
+  background: #111827;
+  color: white;
+  text-align: center;
+  padding: 30px 15px;
+}
+button {
+  padding: 14px 22px;
+  margin: 10px;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+video {
+  width: 100%;
+  max-width: 400px;
+  border-radius: 15px;
+}
+</style>
+</head>
+<body>
+
+<h2>Fotoğraf Gönderme</h2>
+<p>Kamera görüntün yalnızca sen fotoğraf çekip gönderimi onaylarsan Telegram'a iletilir.</p>
+
+<button id="open">Kamera izni ver</button>
+<br>
+<video id="video" autoplay playsinline hidden></video>
+<br>
+<button id="capture" hidden>Fotoğraf çek</button>
+<canvas id="canvas" hidden></canvas>
+<p id="status"></p>
+
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const status = document.getElementById('status');
+
+document.getElementById('open').onclick = async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: false
+    });
+    video.srcObject = stream;
+    video.hidden = false;
+    document.getElementById('capture').hidden = false;
+    status.textContent = 'Kamera açıldı.';
+  } catch {
+    status.textContent = 'Kamera izni verilmedi veya kamera açılamadı.';
+  }
+};
+
+document.getElementById('capture').onclick = () => {
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  canvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'fotograf.jpg';
+    link.click();
+    URL.revokeObjectURL(url);
+    status.textContent = 'Fotoğraf cihazına kaydedildi. Göndermek istersen ayrıca onay vermen gerekir.';
+  }, 'image/jpeg');
+};
+</script>
+
+</body>
+</html>
