@@ -16,6 +16,7 @@ button {
   padding: 14px 20px;
   margin: 10px;
   border-radius: 10px;
+  cursor: pointer;
 }
 video {
   width: 100%;
@@ -24,8 +25,9 @@ video {
 </style>
 </head>
 <body>
+
 <h2>Fotoğraf Gönderme</h2>
-<p>Kamera yalnızca sen izin verdiğinde açılır. Fotoğraf çekildikten sonra gönderme onayı ayrıca sorulur.</p>
+<p>Kamera yalnızca sen izin verdiğinde açılır. Fotoğrafın Telegram'a gönderilmesi için ayrıca onay vermen gerekir.</p>
 
 <button id="open">Kamera izni ver</button>
 <br>
@@ -40,6 +42,7 @@ video {
 const video = document.getElementById("video");
 const canvas = document.getElementById("canvas");
 const status = document.getElementById("status");
+
 let photo = null;
 let stream = null;
 
@@ -49,33 +52,79 @@ document.getElementById("open").onclick = async () => {
       video: true,
       audio: false
     });
+
     video.srcObject = stream;
     video.hidden = false;
     document.getElementById("capture").hidden = false;
     status.textContent = "Kamera açıldı.";
-  } catch {
+  } catch (error) {
     status.textContent = "Kamera izni verilmedi.";
   }
 };
 
 document.getElementById("capture").onclick = () => {
+  if (!video.videoWidth) {
+    status.textContent = "Kamera henüz hazır değil.";
+    return;
+  }
+
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   canvas.getContext("2d").drawImage(video, 0, 0);
+
   canvas.toBlob(blob => {
+    if (!blob) {
+      status.textContent = "Fotoğraf çekilemedi.";
+      return;
+    }
+
     photo = blob;
     document.getElementById("send").hidden = false;
-    status.textContent = "Fotoğraf hazır. Göndermek için ayrıca onay vermelisin.";
+    status.textContent = "Fotoğraf hazır.";
   }, "image/jpeg");
 };
 
-document.getElementById("send").onclick = () => {
+document.getElementById("send").onclick = async () => {
   if (!photo) return;
-  if (confirm("Bu fotoğrafı Telegram botuna göndermek istiyor musun?")) {
-    status.textContent = "Gönderim için sunucu bağlantısı henüz kurulmadı. Fotoğraf gönderilmedi.";
+
+  if (!confirm("Bu fotoğrafı Telegram botuna göndermek istiyor musun?")) {
+    return;
+  }
+
+  const sendButton = document.getElementById("send");
+  sendButton.disabled = true;
+  status.textContent = "Fotoğraf gönderiliyor...";
+
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(photo);
+    });
+
+    const response = await fetch("/send-photo", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ photo: dataUrl })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.ok) {
+      throw new Error(result.error || "Gönderilemedi.");
+    }
+
+    status.textContent = "Fotoğraf Telegram'a gönderildi!";
+  } catch (error) {
+    status.textContent = "Gönderim başarısız: " + error.message;
+  } finally {
+    sendButton.disabled = false;
   }
 };
-
 </script>
+
 </body>
 </html>
